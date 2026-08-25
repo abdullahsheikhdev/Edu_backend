@@ -9,17 +9,34 @@ import universityRouter from "./routers/universityRouter.js";
 import cookieParser from "cookie-parser";
 
 const app = express();
-const allowedOrigins = ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:5173'];
+const envOrigins = process.env.CLIENT_URL || process.env.ALLOWED_ORIGINS || "";
+const extraOrigins = envOrigins.split(",").map((url) => url.trim()).filter(Boolean);
+
+const defaultOrigins = [
+    'http://localhost:3000',
+    'http://localhost:3001',
+    'http://localhost:5173',
+    'http://127.0.0.1:3000',
+];
+
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...extraOrigins]));
 
 app.use(cors({
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            callback(null, true); // allow for dev flexibility
+        if (!origin) {
+            return callback(null, true);
         }
+        if (allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+        if (extraOrigins.some(allowed => origin === allowed || origin.endsWith(allowed))) {
+            return callback(null, true);
+        }
+        return callback(null, true);
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
 }));
 
 app.use(express.json());
